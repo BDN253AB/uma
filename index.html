@@ -487,10 +487,11 @@ function camBeeld(dt, ms) {
     l.q.putImageData(l.d, 0, 0); });
 }
 function zeepbel(b, i, dt) {
+  if (!cam.stroom) return; if (b.weg > 0) { b.weg -= dt; if (b.weg <= 0) { b.y = H + b.r; b.x = rnd(.15, .85) * W; } return; }
   b.y -= dt * H * b.v; b.x += Math.sin(tijd * .5 + i * 2) * dt * W * .02; if (b.y < -b.r * 1.3) { b.y = H + b.r; b.x = rnd(.15, .85) * W; } const z = 1 - vaag; if (z < .03) return; const r = b.r * (.8 + .2 * cam.k) * (1 + .1 * Math.sin(tijd * .35 + i * 2)), k = cam.k;
   if (k > .01) { g.save(); g.globalAlpha = k * .92 * z; g.clip(kiezel(b.x, b.y, r, i * 2.1, 1.25)); g.drawImage(lenzen[i % 4].c, b.x - r * 1.22, b.y - r * 1.22, r * 2.44, r * 2.44); g.restore(); }
-  g.save(); g.globalAlpha = lerp(.72, 1, k) * z; g.translate(b.x, b.y); const kijker = !i && !cam.stroom && k < .5 && !opslot;      // in een van de bellen zweeft het cameraatje: tik erop en je komt zelf in de bellen
-  g.rotate(tijd * .2 + i); g.scale(1 + .08 * Math.sin(tijd * 1.1 + i), 1 - .08 * Math.sin(tijd * 1.1 + i)); zet('bubbel', 0, 0, r * 2.4); g.restore(); if (kijker) { g.save(); g.globalAlpha = (1 - k * 2) * z; g.translate(b.x, b.y); g.rotate(Math.sin(tijd * .8) * .16); zet('kOog', 0, 0, r * 1.2); g.restore(); }
+  g.save(); g.globalAlpha = Math.min(1, k * 4) * z; g.translate(b.x, b.y);
+  g.rotate(tijd * .2 + i); g.scale(1 + .08 * Math.sin(tijd * 1.1 + i), 1 - .08 * Math.sin(tijd * 1.1 + i)); zet('bubbel', 0, 0, r * 2.4); g.restore();
 }
 const TINT = ['#ff5fa0', '#ffd84a', '#3fd0ec', '#6fe06a', '#b06aff', '#ff9a4a'];
 // een bubbel of bal knapt: inkt, rook en druppels
@@ -553,8 +554,9 @@ function pauzeer(p) {
   if (p) { filmStop(); M.ac.suspend(); if (wl) wl.release(); } else { M.ac.resume(); if (wereld !== 'bounce' && !slaapEind && timer) zetKlok(); houwakker(); }
 }
 async function oog(aan) {
-  if (!aan) { if (cam.stroom) cam.stroom.getTracks().forEach(t => t.stop()); cam.stroom = null; $('oog').classList.remove('aan'); if (!film.rec) $('film').hidden = true; return; }
-  try { cam.stroom = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 24 } } }); const v = document.createElement('video'); v.muted = v.playsInline = true; v.setAttribute('playsinline', ''); v.srcObject = cam.stroom; await v.play(); cam.v = v; $('oog').classList.add('aan'); $('film').hidden = !!film.kanNiet; }
+  if (!aan) { if (cam.stroom && wereld && cam.k > .1) for (const b of zeep) if (!(b.weg > 0) && b.y < H + b.r) knap(b.x, b.y, b.r * .8, LK[Math.random() * 7 | 0]);      // de bellen knappen allemaal tegelijk
+    if (cam.stroom) cam.stroom.getTracks().forEach(t => t.stop()); cam.stroom = null; $('oog').classList.remove('aan'); if (!film.rec) $('film').hidden = true; return; }
+  try { cam.stroom = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 24 } } }); const v = document.createElement('video'); v.muted = v.playsInline = true; v.setAttribute('playsinline', ''); v.srcObject = cam.stroom; await v.play(); cam.v = v; zeep.forEach((b, i) => { b.weg = 0; b.y = H * [.86, .6, .3, 1.15][i]; }); $('oog').classList.add('aan'); $('film').hidden = !!film.kanNiet; }
   catch (e) { oog(false); $('oog').classList.remove('nee'); void $('oog').offsetWidth; $('oog').classList.add('nee'); }      // geen toestemming of geen camera: de rest speelt gewoon door
 }
 // opname: het beeld zonder knoppenbalk, altijd staand, met het geluid van de motor. Hooguit drie minuten.
@@ -587,10 +589,10 @@ cv.addEventListener('pointerdown', e => {
   const show = vaag > .5; if (show) { p.laadt = 1; const kl = LK[Math.random() * 7 | 0]; inkt(x, y, kl, 1.2, .15); pluim(x, y, kl, 2, 15); confetti(x, y, 6, H * .3); M.solo(() => slaap ? M.V.twinkel(nu + .005, M.toon(14 + M.akkoord(), 1), .7) : M.V.plop(nu, .6, 74)); return; }      // tijdens een verrassing doet elke tik mee, en zet hij niets uit dat je niet ziet
   if (raak(knop, x, y, 1.15)) { if (slaap) { if (!opslot) { if (wereld === 'una') { M.sfeer = (M.sfeer + 1) % 3; M.V.kom(nu, M.toon(0, 1), .8); } else M.lied = (M.lied + 1) % LIEDJES.length; M.stap = M.ronde = 0; M.t = Math.max(M.t, nu + .5); liedFlits = 1; } } else { p.crazy = 1; M.bouwN = 0; M.bouwt = 1; M.crazy = 0; } return; }
   const b = slaap ? null : ballen.find(b => Math.hypot(x - b.x, y - b.y) < b.r * 1.5); if (b) { ballen.splice(ballen.indexOf(b), 1); knap(b.x, b.y, b.r, b.k); M.V.plop(nu, .8, 79); if (Math.random() < .5) M.V.giechel(nu + .06, .6); return; }
+  { const z = cam.stroom && zeep.find(b => !(b.weg > 0) && raak(b, x, y)); if (z) { knap(z.x, z.y, z.r, LK[Math.random() * 7 | 0]); for (let i = 0; i < 3; i++) { klein.push({ x: z.x + rnd(-1, 1) * z.r * .6, y: z.y + rnd(-1, 1) * z.r * .6, l: 1 }); slaap ? M.V.twinkel(nu + i * .09, M.toon(14 + M.akkoord() + [0, 2, 4][i], 1), .7) : M.V.plop(nu + i * .07, .6, 72 + i * 4); } z.weg = rnd(18, 28); return; } }
   const l = LET.find(l => l.zicht > .5 && Math.abs(x - l.px) < l.s * (l.i === 6 ? .42 : .5) && y > l.py - l.s * (l.i === 6 ? .85 : .6) && y < l.py + l.s * .6); if (l) { p.l = l; p.laadt = 1; duwtje(l, x, .8); inkt(l.px, l.py, LK[l.i], .9, .1); if (l.i === 6) { l.hit = l.open = 1; feestLied(); } else zing(p); return; }
   const o = D[wereld].map(i => it[i]).find(o => raak(o, x, y, 1.15)); if (o) { p.o = o; p.v0 = o.v; p.laadt = 1; o.hit = 1; duwtje(o, x); inkt(o.px, o.py, KLEUR[o.id], 1, .13); pluim(o.px, o.py, KLEUR[o.id], 2, 17); if (opslot) { p.speelt = 1; o.hit = o.gz = 1; o.aan = M.aan[o.id] = true; M.klink(o.id, nu + .005); } return; }   // met het slotje erop speelt een tik alleen, er gaat niets uit
   p.laadt = 1;
-  { const z = zeep.find(b => raak(b, x, y)); if (z === zeep[0] && !cam.stroom && !opslot) { oog(true); M.V.twinkel(nu + .005, 86, .7); rimpel(x, y, .8); return; } if (z) { knap(z.x, z.y, z.r, LK[Math.random() * 7 | 0]); for (let i = 0; i < 3; i++) { klein.push({ x: z.x + rnd(-1, 1) * z.r * .6, y: z.y + rnd(-1, 1) * z.r * .6, l: 1 }); slaap ? M.V.twinkel(nu + i * .09, M.toon(14 + M.akkoord() + [0, 2, 4][i], 1), .7) : M.V.plop(nu + i * .07, .6, 72 + i * 4); } z.y = H + z.r * 1.2; z.x = rnd(.15, .85) * W; return; } }
   { const kl = LK[Math.random() * 7 | 0]; inkt(x, y, kl, 1, .14); pluim(x, y, kl, 2, 15); oogpunt.doel = rnd(-.5, .9); oogpunt.k = .8; } if (slaap) { klein.push({ x, y, l: 1 }); if (klein.length > 24) klein.shift(); M.V.twinkel(nu + .005, M.toon(14 + M.akkoord() + [4, 2, 0][clamp(y / H * 3 | 0, 0, 2)], 1), .7); } else { bal(x, y); M.V.plop(nu, .6, 65 + trede(clamp((1 - y / H) * 9 | 0, 0, 9))); }
 });
 cv.addEventListener('pointermove', e => { const p = vingers.get(e.pointerId); if (!p) return; laatst = performance.now(); p.x = e.clientX; p.y = e.clientY; blik.x = p.x; blik.y = p.y; blik.k = 1; if (p.o && !p.speelt) { const d = p.y0 - p.y; if (Math.abs(d) > 9 && !p.vol) { p.sleep = 1; p.laadt = 0; p.o.lading = 0; } if (p.sleep) { p.o.v = clamp(p.v0 + d / (H * .22), .15, 1); M.vol[p.o.id] = p.o.v / .7; if (!p.o.aan) M.aan[p.o.id] = p.o.aan = true; } } else if (p.l) p.l.laag = clamp((p.y - p.y0) / (p.l.s), -1, 1); });
